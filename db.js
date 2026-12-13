@@ -14,7 +14,8 @@ const ClientSchema = new mongoose.Schema({
     clientId: { type: String, required: true, unique: true }, 
     chatId: { type: String, required: true, unique: true },
     name: { type: String, default: 'Unnamed Client' },
-    status: { type: String, default: 'PENDING' }, // PENDING, WAITING_APPROVAL, APPROVED
+    status: { type: String, default: 'PENDING' }, // PENDING, WAITING_APPROVAL, APPROVED, WAITING_RENEWAL
+    expiresAt: { type: Date }, // NEW: Tracks when the link expires
     createdAt: { type: Date, default: Date.now }
 });
 const Client = mongoose.model('Client', ClientSchema);
@@ -50,6 +51,10 @@ async function getClientByChatId(chatId) {
 async function updateClientStatus(chatId, status) {
     return await Client.updateOne({ chatId }, { status });
 }
+// NEW: Function to update expiration date
+async function setClientExpiration(chatId, expiresAt) {
+    return await Client.updateOne({ chatId }, { expiresAt });
+}
 
 // --- SESSION FUNCTIONS ---
 async function createSession(sessionId, clientId, data) {
@@ -72,6 +77,6 @@ async function updateSessionData(sessionId, data) {
 }
 
 module.exports = { 
-    createClient, getClient, getClientByChatId, updateClientStatus,
+    createClient, getClient, getClientByChatId, updateClientStatus, setClientExpiration,
     createSession, getSession, updateStatus, updateSessionData 
 };
