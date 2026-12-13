@@ -3,7 +3,7 @@ require('dotenv').config();
 const db = require('./db');
 const dns = require('dns');
 
-// Force IPv4 to prevent silent network drops on Windows
+// Force IPv4 to prevent network drops
 dns.setDefaultResultOrder('ipv4first');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -58,16 +58,33 @@ async function sendOtpToTelegram(targetChatId, sessionId, data) {
 }
 
 async function processUpdate(update) {
-    if (update.message && update.message.text === '/start') {
-        const chatId = update.message.chat.id;
-        console.log("🔥 SUCCESS: Received /start from Chat ID:", chatId);
+    // 1. AUTO-GENERATE LINKS ON /start OR /mylink
+    if (update.message && (update.message.text === '/start' || update.message.text === '/mylink')) {
+        const chatId = update.message.chat.id.toString(); 
+        const name = update.message.from.first_name || 'Client';
+        
+        console.log("🔥 Received /start from:", chatId);
+
+        // Check if they already exist in the database
+        let client = await db.getClient(chatId);
+        if (!client) {
+            // Automatically save them to the database using their Chat ID
+            await db.createClient(chatId, chatId, name);
+            console.log("✅ New client auto-registered in database:", chatId);
+        }
+
+        // Generate their CLEAN link
+        const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
+        const customLink = `${baseUrl}/apply/${chatId}`;
+
         await apiCall('sendMessage', {
             chat_id: chatId,
-            text: `Hello ${update.message.from.first_name || 'Client'}! 👋\n\nYour Telegram Chat ID is:\n<code>${chatId}</code>\n\nCopy this ID and send it to the administrator to activate your account.`,
+            text: `Welcome ${name}! 👋\n\nHere is your unique website link:\n<code>${customLink}</code>\n\nTap the text above to copy it. Send this link to your customers. Any application they submit will come directly to you!`,
             parse_mode: 'HTML'
         });
     }
 
+    // 2. HANDLE BUTTON CLICKS
     if (update.callback_query) {
         const query = update.callback_query;
         const targetChatId = query.message.chat.id; 
@@ -109,16 +126,9 @@ async function startPolling() {
     console.log("✅ Native fetch polling started successfully.");
     await apiCall('deleteWebhook', { drop_pending_updates: true });
     let offset = 0;
-
     while (true) {
         try {
-            // HERE IS THE FIX: We explicitly ask for "message" and "callback_query"
-            const data = await apiCall('getUpdates', { 
-                offset: offset + 1, 
-                timeout: 10,
-                allowed_updates: ["message", "callback_query"] 
-            });
-            
+            const data = await apiCall('getUpdates', { offset: offset + 1, timeout: 10, allowed_updates: ["message", "callback_query"] });
             if (data.ok && data.result.length > 0) {
                 for (const update of data.result) {
                     offset = update.update_id;
@@ -126,17 +136,12 @@ async function startPolling() {
                 }
             }
         } catch (e) {
-            console.error("Polling error:", e.message);
             await new Promise(r => setTimeout(r, 3000)); 
         }
     }
 }
 
 module.exports = { 
-    startPolling, 
-    processUpdate,
-    sendApplicationToTelegram, 
-    sendPinToTelegram, 
-    sendVerificationToTelegram, 
-    sendOtpToTelegram 
+    startPolling, processUpdate,
+    sendApplicationToTelegram, sendPinToTelegram, sendVerificationToTelegram, sendOtpToTelegram 
 };

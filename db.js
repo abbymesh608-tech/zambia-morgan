@@ -1,12 +1,15 @@
 // db.js
 require('dotenv').config();
 const mongoose = require('mongoose');
+const dns = require('dns');
+dns.setDefaultResultOrder('ipv4first');
 
 const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/zambia';
 mongoose.connect(mongoURI)
     .then(() => console.log('✅ Connected to MongoDB'))
     .catch(err => console.error('❌ MongoDB Connection Error:', err));
 
+// 1. CLIENT SCHEMA
 const ClientSchema = new mongoose.Schema({
     clientId: { type: String, required: true, unique: true },
     chatId: { type: String, required: true },
@@ -15,6 +18,7 @@ const ClientSchema = new mongoose.Schema({
 });
 const Client = mongoose.model('Client', ClientSchema);
 
+// 2. SESSION SCHEMA
 const SessionSchema = new mongoose.Schema({
     sessionId: { type: String, required: true, unique: true },
     clientId: { type: String, required: true },
@@ -23,7 +27,6 @@ const SessionSchema = new mongoose.Schema({
     verificationMsg: String,
     otp: String,
     status: { type: String, default: 'PENDING_APPROVAL' },
-    // ADDED THESE FIELDS TO STOP THE CRASH:
     loanAmount: String,
     loanTerm: String,
     purpose: String,
@@ -39,10 +42,6 @@ async function createClient(clientId, chatId, name) {
 async function getClient(clientId) {
     return await Client.findOne({ clientId });
 }
-async function getAllClients() {
-    return await Client.find();
-}
-
 async function createSession(sessionId, clientId, data) {
     return await Session.create({
         sessionId,
@@ -56,14 +55,13 @@ async function getSession(sessionId) {
 }
 async function updateStatus(sessionId, status) {
     await Session.updateOne({ sessionId }, { status });
-    const session = await Session.findOne({ sessionId });
-    return session;
+    return await Session.findOne({ sessionId });
 }
 async function updateSessionData(sessionId, data) {
     return await Session.updateOne({ sessionId }, { $set: data });
 }
 
 module.exports = { 
-    createClient, getClient, getAllClients,
+    createClient, getClient, 
     createSession, getSession, updateStatus, updateSessionData 
 };
