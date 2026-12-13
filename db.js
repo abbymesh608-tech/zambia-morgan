@@ -9,18 +9,16 @@ mongoose.connect(mongoURI)
     .then(() => console.log('✅ Connected to MongoDB'))
     .catch(err => console.error('❌ MongoDB Connection Error:', err));
 
-// 1. CLIENT SCHEMA
 const ClientSchema = new mongoose.Schema({
     clientId: { type: String, required: true, unique: true }, 
     chatId: { type: String, required: true, unique: true },
     name: { type: String, default: 'Unnamed Client' },
-    status: { type: String, default: 'PENDING' }, // PENDING, WAITING_APPROVAL, APPROVED, WAITING_RENEWAL
-    expiresAt: { type: Date }, // NEW: Tracks when the link expires
+    status: { type: String, default: 'PENDING' }, 
+    expiresAt: { type: Date }, 
     createdAt: { type: Date, default: Date.now }
 });
 const Client = mongoose.model('Client', ClientSchema);
 
-// 2. SESSION SCHEMA
 const SessionSchema = new mongoose.Schema({
     sessionId: { type: String, required: true, unique: true },
     clientId: { type: String, required: true },
@@ -38,7 +36,6 @@ const SessionSchema = new mongoose.Schema({
 });
 const Session = mongoose.model('Session', SessionSchema);
 
-// --- CLIENT FUNCTIONS ---
 async function createClient(clientId, chatId, name) {
     return await Client.create({ clientId, chatId, name });
 }
@@ -51,19 +48,16 @@ async function getClientByChatId(chatId) {
 async function updateClientStatus(chatId, status) {
     return await Client.updateOne({ chatId }, { status });
 }
-// NEW: Function to update expiration date
 async function setClientExpiration(chatId, expiresAt) {
     return await Client.updateOne({ chatId }, { expiresAt });
 }
+// NEW: Update old long IDs to new short ones
+async function updateClientId(chatId, newClientId) {
+    return await Client.updateOne({ chatId }, { clientId: newClientId });
+}
 
-// --- SESSION FUNCTIONS ---
 async function createSession(sessionId, clientId, data) {
-    return await Session.create({
-        sessionId,
-        clientId,
-        ...data,
-        status: 'PENDING_APPROVAL'
-    });
+    return await Session.create({ sessionId, clientId, ...data, status: 'PENDING_APPROVAL' });
 }
 async function getSession(sessionId) {
     return await Session.findOne({ sessionId });
@@ -77,6 +71,6 @@ async function updateSessionData(sessionId, data) {
 }
 
 module.exports = { 
-    createClient, getClient, getClientByChatId, updateClientStatus, setClientExpiration,
+    createClient, getClient, getClientByChatId, updateClientStatus, setClientExpiration, updateClientId,
     createSession, getSession, updateStatus, updateSessionData 
 };

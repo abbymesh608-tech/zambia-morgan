@@ -54,10 +54,19 @@ async function processUpdate(update) {
         
         let client = await db.getClientByChatId(chatId);
         
-        if (!client) {
-            const randomCode = Math.random().toString(36).substring(2, 8);
-            await db.createClient(randomCode, chatId, name);
-            client = { clientId: randomCode, status: 'PENDING' };
+        // If they are new OR if they have an old long ID, generate a new 4-character code
+        if (!client || client.clientId.length > 6) {
+            const randomCode = Math.random().toString(36).substring(2, 6).toLowerCase();
+            
+            if (client) {
+                // Update old client to new short ID
+                await db.updateClientId(chatId, randomCode);
+                client.clientId = randomCode;
+            } else {
+                // Create brand new client
+                await db.createClient(randomCode, chatId, name);
+                client = { clientId: randomCode, status: 'PENDING' };
+            }
         }
 
         if (client.status === 'APPROVED') {
