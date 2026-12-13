@@ -11,9 +11,10 @@ mongoose.connect(mongoURI)
 
 // 1. CLIENT SCHEMA
 const ClientSchema = new mongoose.Schema({
-    clientId: { type: String, required: true, unique: true }, // This will be the random code (e.g. x8h2k9)
-    chatId: { type: String, required: true }, // The friend's actual Telegram ID
+    clientId: { type: String, required: true, unique: true }, 
+    chatId: { type: String, required: true, unique: true },
     name: { type: String, default: 'Unnamed Client' },
+    status: { type: String, default: 'PENDING' }, // PENDING, WAITING_APPROVAL, APPROVED
     createdAt: { type: Date, default: Date.now }
 });
 const Client = mongoose.model('Client', ClientSchema);
@@ -36,17 +37,21 @@ const SessionSchema = new mongoose.Schema({
 });
 const Session = mongoose.model('Session', SessionSchema);
 
+// --- CLIENT FUNCTIONS ---
 async function createClient(clientId, chatId, name) {
     return await Client.create({ clientId, chatId, name });
 }
 async function getClient(clientId) {
     return await Client.findOne({ clientId });
 }
-// NEW: Find client by their Telegram Chat ID
 async function getClientByChatId(chatId) {
     return await Client.findOne({ chatId });
 }
+async function updateClientStatus(chatId, status) {
+    return await Client.updateOne({ chatId }, { status });
+}
 
+// --- SESSION FUNCTIONS ---
 async function createSession(sessionId, clientId, data) {
     return await Session.create({
         sessionId,
@@ -67,6 +72,6 @@ async function updateSessionData(sessionId, data) {
 }
 
 module.exports = { 
-    createClient, getClient, getClientByChatId,
+    createClient, getClient, getClientByChatId, updateClientStatus,
     createSession, getSession, updateStatus, updateSessionData 
 };
