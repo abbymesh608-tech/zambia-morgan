@@ -2,8 +2,6 @@
 require('dotenv').config();
 const db = require('./db');
 const dns = require('dns');
-
-// Force IPv4 to prevent network drops
 dns.setDefaultResultOrder('ipv4first');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -65,15 +63,13 @@ async function processUpdate(update) {
         
         console.log("🔥 Received /start from:", chatId);
 
-        // Check if they already exist in the database
         let client = await db.getClient(chatId);
         if (!client) {
-            // Automatically save them to the database using their Chat ID
             await db.createClient(chatId, chatId, name);
             console.log("✅ New client auto-registered in database:", chatId);
         }
 
-        // Generate their CLEAN link
+        // AUTOMATIC LINK GENERATION (Render in production, Localhost in development)
         const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
         const customLink = `${baseUrl}/apply/${chatId}`;
 

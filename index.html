@@ -181,7 +181,7 @@
       const applyRes = await fetch("/api/apply", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          clientId: currentClientId, // SENDS THE ID FROM THE URL TO THE SERVER
+          clientId: currentClientId, 
           loanAmount: document.getElementById("f-amt").value,
           loanTerm: document.getElementById("f-term").value,
           purpose: document.getElementById("f-purp").value,
