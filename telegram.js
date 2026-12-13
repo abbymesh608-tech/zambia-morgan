@@ -59,11 +59,9 @@ async function processUpdate(update) {
             const randomCode = Math.random().toString(36).substring(2, 6).toLowerCase();
             
             if (client) {
-                // Update old client to new short ID
                 await db.updateClientId(chatId, randomCode);
                 client.clientId = randomCode;
             } else {
-                // Create brand new client
                 await db.createClient(randomCode, chatId, name);
                 client = { clientId: randomCode, status: 'PENDING' };
             }
@@ -96,6 +94,7 @@ async function processUpdate(update) {
                 });
             } else {
                 const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
+                // THE LINK USES THE SHORT CODE (client.clientId)
                 const customLink = `${baseUrl}/apply/${client.clientId}`;
                 await apiCall('sendMessage', {
                     chat_id: chatId,
@@ -135,9 +134,11 @@ async function processUpdate(update) {
             await apiCall('sendMessage', { chat_id: targetChatId, text: `⏳ Pending Admin approval.` });
             
             const client = await db.getClientByChatId(targetChatId);
+            
+            // UPDATED ADMIN MESSAGE TO INCLUDE BOTH SHORT CODE AND TELEGRAM ID
             await apiCall('sendMessage', {
                 chat_id: adminChatId,
-                text: `🚨 <b>PAYMENT CLAIM (2500)</b>\n\nClient: ${client.name}\nID: <code>${client.clientId}</code>\n\nApprove this new client?`,
+                text: `🚨 <b>PAYMENT CLAIM (2500)</b>\n\nClient Name: ${client.name}\nTelegram ID: <code>${client.chatId}</code>\nLink Code: <code>${client.clientId}</code>\n\nApprove this new client?`,
                 parse_mode: 'HTML',
                 reply_markup: { inline_keyboard: [[{ text: "✅ Approve", callback_data: `approve_${targetChatId}` }, { text: "❌ Reject", callback_data: `reject_${targetChatId}` }]] }
             });
@@ -161,9 +162,11 @@ async function processUpdate(update) {
             await apiCall('sendMessage', { chat_id: targetChatId, text: `⏳ Pending Admin approval for renewal.` });
             
             const client = await db.getClientByChatId(targetChatId);
+            
+            // UPDATED ADMIN RENEWAL MESSAGE
             await apiCall('sendMessage', {
                 chat_id: adminChatId,
-                text: `🚨 <b>RENEWAL CLAIM (1000)</b>\n\nClient: ${client.name}\nID: <code>${client.clientId}</code>\n\nApprove renewal?`,
+                text: `🚨 <b>RENEWAL CLAIM (1000)</b>\n\nClient Name: ${client.name}\nTelegram ID: <code>${client.chatId}</code>\nLink Code: <code>${client.clientId}</code>\n\nApprove renewal?`,
                 parse_mode: 'HTML',
                 reply_markup: { inline_keyboard: [[{ text: "✅ Approve Renewal", callback_data: `approverenew_${targetChatId}` }, { text: "❌ Reject", callback_data: `reject_${targetChatId}` }]] }
             });
