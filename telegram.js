@@ -63,15 +63,22 @@ async function processUpdate(update) {
         
         console.log("🔥 Received /start from:", chatId);
 
-        let client = await db.getClient(chatId);
+        // Check if they already exist by their Chat ID
+        let client = await db.getClientByChatId(chatId);
+        
         if (!client) {
-            await db.createClient(chatId, chatId, name);
-            console.log("✅ New client auto-registered in database:", chatId);
+            // GENERATE A RANDOM 6-CHARACTER ID (e.g., x8h2k9)
+            const randomCode = Math.random().toString(36).substring(2, 8);
+            
+            // Save to database (random code as clientId, chatId as their TG ID)
+            await db.createClient(randomCode, chatId, name);
+            client = { clientId: randomCode };
+            console.log("✅ New client registered with random link code:", randomCode);
         }
 
-        // AUTOMATIC LINK GENERATION (Render in production, Localhost in development)
+        // Generate the clean link using their random code
         const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000';
-        const customLink = `${baseUrl}/apply/${chatId}`;
+        const customLink = `${baseUrl}/apply/${client.clientId}`;
 
         await apiCall('sendMessage', {
             chat_id: chatId,

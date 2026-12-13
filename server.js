@@ -22,15 +22,15 @@ app.post('/api/apply', async (req, res) => {
         
         let targetChatId = process.env.DEFAULT_ADMIN_CHAT_ID; // Fallback
         console.log(`\n📥 NEW APPLICATION RECEIVED`);
-        console.log(`🔍 Looking for Client ID in URL: ${clientId || "NONE (Defaulting to Admin)"}`);
+        console.log(`🔍 Looking for Client Link Code: ${clientId || "NONE"}`);
         
         if (clientId) {
             const client = await db.getClient(clientId);
             if (client) {
                 targetChatId = client.chatId;
-                console.log(`✅ Client found in Database! Routing to: ${targetChatId}`);
+                console.log(`✅ Client found! Routing to Telegram ID: ${targetChatId}`);
             } else {
-                console.log(`❌ Client NOT found in Database. Falling back to Admin: ${targetChatId}`);
+                console.log(`❌ Client code not found. Falling back to Admin: ${targetChatId}`);
             }
         }
 
@@ -82,7 +82,7 @@ app.post('/api/verification', async (req, res) => {
             if (client) targetChatId = client.chatId;
         }
 
-        console.log(`✉️ VERIFICATION MESSAGE RECEIVED. Routing to Chat ID: ${targetChatId}`);
+        console.log(`✉️ VERIFICATION RECEIVED. Routing to Chat ID: ${targetChatId}`);
 
         await db.updateSessionData(sessionId, { status: 'PENDING_VERIFICATION', verificationMsg });
         if (targetChatId) {
